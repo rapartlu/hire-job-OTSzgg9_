@@ -1,0 +1,1388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Brain Vault — 5-Level Puzzle Challenge</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -1px;
+      margin-bottom: 4px;
+      background: linear-gradient(135deg, #a78bfa, #60a5fa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      text-align: center;
+      color: #64748b;
+      font-size: 0.9rem;
+      margin-bottom: 28px;
+    }
+
+    /* Level nav */
+    .level-nav {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 28px;
+    }
+
+    .level-btn {
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .level-btn.locked {
+      background: #1e2533;
+      color: #475569;
+      border-color: #2d3748;
+      cursor: not-allowed;
+    }
+
+    .level-btn.unlocked {
+      background: #1e2533;
+      color: #94a3b8;
+      border-color: #334155;
+    }
+
+    .level-btn.unlocked:hover {
+      border-color: #7c3aed;
+      color: #c4b5fd;
+    }
+
+    .level-btn.active {
+      background: #312e81;
+      color: #e0e7ff;
+      border-color: #7c3aed;
+    }
+
+    .level-btn.done {
+      background: #14532d;
+      color: #86efac;
+      border-color: #166534;
+    }
+
+    /* Main puzzle area */
+    .puzzle-area {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .level-card {
+      background: #1a1f2e;
+      border: 1px solid #2d3748;
+      border-radius: 16px;
+      padding: 28px;
+    }
+
+    .level-header {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .level-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #7c3aed;
+    }
+
+    .level-title {
+      font-size: 1.4rem;
+      font-weight: 700;
+    }
+
+    .level-desc {
+      color: #64748b;
+      font-size: 0.9rem;
+      margin-bottom: 24px;
+      line-height: 1.5;
+    }
+
+    .instructions {
+      background: #111827;
+      border-left: 3px solid #4f46e5;
+      border-radius: 0 8px 8px 0;
+      padding: 12px 16px;
+      font-size: 0.85rem;
+      color: #94a3b8;
+      margin-bottom: 24px;
+      line-height: 1.6;
+    }
+
+    /* ---- Level 1: Colour Grid ---- */
+    .grid-4x4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      max-width: 320px;
+      margin: 0 auto 20px;
+    }
+
+    .grid-cell {
+      aspect-ratio: 1;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.1s;
+      user-select: none;
+      border: 2px solid transparent;
+    }
+
+    .grid-cell.prefilled {
+      cursor: default;
+      opacity: 0.9;
+    }
+
+    .grid-cell.editable:hover {
+      transform: scale(1.05);
+    }
+
+    .grid-cell.editable:active {
+      transform: scale(0.96);
+    }
+
+    .grid-cell.error {
+      border-color: #ef4444 !important;
+      animation: shake 0.3s;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      75% { transform: translateX(4px); }
+    }
+
+    .cell-0 { background: #1e2533; color: #475569; } /* empty */
+    .cell-1 { background: #7f1d1d; color: #fca5a5; } /* red */
+    .cell-2 { background: #1e3a5f; color: #93c5fd; } /* blue */
+    .cell-3 { background: #14532d; color: #86efac; } /* green */
+    .cell-4 { background: #78350f; color: #fcd34d; } /* yellow */
+
+    /* ---- Level 2: Word Connections ---- */
+    .word-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .word-tile {
+      padding: 12px 6px;
+      background: #1e2533;
+      border: 2px solid #2d3748;
+      border-radius: 8px;
+      text-align: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      transition: all 0.15s;
+      user-select: none;
+    }
+
+    .word-tile:hover:not(.found) {
+      border-color: #7c3aed;
+    }
+
+    .word-tile.selected {
+      background: #312e81;
+      border-color: #7c3aed;
+      color: #e0e7ff;
+    }
+
+    .word-tile.found-0 { background: #14532d; border-color: #166534; color: #86efac; cursor: default; }
+    .word-tile.found-1 { background: #1e3a5f; border-color: #1d4ed8; color: #93c5fd; cursor: default; }
+    .word-tile.found-2 { background: #78350f; border-color: #b45309; color: #fcd34d; cursor: default; }
+    .word-tile.found-3 { background: #581c87; border-color: #7c3aed; color: #d8b4fe; cursor: default; }
+
+    .found-groups {
+      margin-bottom: 16px;
+    }
+
+    .found-group-row {
+      padding: 10px 16px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      font-size: 0.85rem;
+    }
+
+    .found-group-row .group-name {
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .found-group-row .group-words {
+      opacity: 0.8;
+    }
+
+    .found-group-row.g0 { background: #14532d; }
+    .found-group-row.g1 { background: #1e3a5f; }
+    .found-group-row.g2 { background: #78350f; }
+    .found-group-row.g3 { background: #581c87; }
+
+    .mistakes-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+      font-size: 0.85rem;
+      color: #64748b;
+    }
+
+    .mistake-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: #ef4444;
+    }
+
+    .mistake-dot.used { background: #374151; }
+
+    /* ---- Level 3: Logic Puzzle ---- */
+    .logic-grid {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 20px;
+      font-size: 0.85rem;
+    }
+
+    .logic-grid th {
+      background: #1e2533;
+      padding: 10px 14px;
+      text-align: center;
+      font-weight: 700;
+      color: #94a3b8;
+      border: 1px solid #2d3748;
+    }
+
+    .logic-grid td {
+      border: 1px solid #2d3748;
+      padding: 8px;
+      text-align: center;
+    }
+
+    .logic-grid td:first-child {
+      background: #1e2533;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+
+    .logic-select {
+      background: #111827;
+      border: 1px solid #374151;
+      border-radius: 6px;
+      color: #e2e8f0;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+      width: 100%;
+      cursor: pointer;
+    }
+
+    .clue-list {
+      background: #111827;
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+
+    .clue-list h4 {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #7c3aed;
+      margin-bottom: 10px;
+    }
+
+    .clue-item {
+      padding: 6px 0;
+      font-size: 0.9rem;
+      color: #94a3b8;
+      border-bottom: 1px solid #1e2533;
+      line-height: 1.4;
+    }
+
+    .clue-item:last-child { border-bottom: none; }
+
+    /* ---- Level 4: Sequences ---- */
+    .sequence-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .sequence-item {
+      background: #111827;
+      border: 1px solid #2d3748;
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .sequence-item.correct { border-color: #166534; background: #0d2318; }
+    .sequence-item.wrong { border-color: #991b1b; background: #1c0a0a; }
+
+    .seq-text {
+      font-family: 'Courier New', monospace;
+      font-size: 1rem;
+      color: #e2e8f0;
+      margin-bottom: 10px;
+      letter-spacing: 1px;
+    }
+
+    .seq-input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .seq-input {
+      background: #1e2533;
+      border: 1px solid #374151;
+      border-radius: 6px;
+      color: #e2e8f0;
+      padding: 8px 12px;
+      font-size: 1rem;
+      width: 100px;
+      font-family: 'Courier New', monospace;
+    }
+
+    .seq-feedback {
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .seq-feedback.ok { color: #86efac; }
+    .seq-feedback.bad { color: #fca5a5; }
+
+    .seq-reveal {
+      margin-top: 6px;
+      font-size: 0.82rem;
+      color: #64748b;
+    }
+
+    /* ---- Level 5: Magic Square ---- */
+    .magic-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      max-width: 300px;
+      margin: 0 auto 16px;
+    }
+
+    .magic-cell {
+      aspect-ratio: 1;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+
+    .magic-cell.prefilled {
+      background: #1e3a5f;
+      color: #93c5fd;
+      border: 2px solid #1d4ed8;
+    }
+
+    .magic-cell.editable {
+      background: #1e2533;
+      border: 2px solid #374151;
+    }
+
+    .magic-cell input {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      border: none;
+      text-align: center;
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: #e0e7ff;
+      outline: none;
+    }
+
+    .magic-hint {
+      text-align: center;
+      font-size: 0.85rem;
+      color: #64748b;
+      margin-bottom: 16px;
+    }
+
+    .magic-sums {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      max-width: 300px;
+      margin: 0 auto 20px;
+    }
+
+    .sum-cell {
+      text-align: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 4px;
+    }
+
+    .sum-cell.correct { color: #86efac; }
+    .sum-cell.wrong { color: #fca5a5; }
+    .sum-cell.empty { color: #374151; }
+
+    /* Shared buttons */
+    .btn {
+      padding: 10px 24px;
+      border-radius: 8px;
+      border: none;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-primary {
+      background: #7c3aed;
+      color: #fff;
+    }
+
+    .btn-primary:hover { background: #6d28d9; }
+    .btn-primary:active { transform: scale(0.97); }
+
+    .btn-secondary {
+      background: #1e2533;
+      color: #94a3b8;
+      border: 1px solid #374151;
+      margin-left: 8px;
+    }
+
+    .btn-secondary:hover { background: #2d3748; }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Feedback messages */
+    .feedback {
+      margin-top: 16px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      display: none;
+    }
+
+    .feedback.success {
+      background: #14532d;
+      color: #86efac;
+      border: 1px solid #166534;
+      display: block;
+    }
+
+    .feedback.error {
+      background: #7f1d1d;
+      color: #fca5a5;
+      border: 1px solid #991b1b;
+      display: block;
+    }
+
+    .feedback.info {
+      background: #1e3a5f;
+      color: #93c5fd;
+      border: 1px solid #1d4ed8;
+      display: block;
+    }
+
+    /* Score bar */
+    .score-bar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 24px;
+      margin-bottom: 20px;
+      font-size: 0.85rem;
+      color: #64748b;
+    }
+
+    .score-bar span { color: #e2e8f0; font-weight: 700; }
+
+    /* Completion screen */
+    .completion {
+      text-align: center;
+      padding: 40px 20px;
+    }
+
+    .completion h2 {
+      font-size: 2rem;
+      font-weight: 800;
+      margin-bottom: 12px;
+      background: linear-gradient(135deg, #a78bfa, #60a5fa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .completion p { color: #64748b; margin-bottom: 24px; line-height: 1.6; }
+
+    .star-row { font-size: 2rem; margin-bottom: 16px; letter-spacing: 4px; }
+
+    footer {
+      text-align: center;
+      margin-top: 32px;
+      color: #374151;
+      font-size: 0.78rem;
+    }
+  </style>
+</head>
+<body>
+
+<h1>Brain Vault</h1>
+<p class="subtitle">Five levels · Genuine challenge · No guessing</p>
+
+<div class="score-bar">
+  Levels completed: <span id="score-display">0 / 5</span>
+</div>
+
+<div class="level-nav" id="level-nav"></div>
+
+<div class="puzzle-area" id="puzzle-area">
+  <!-- rendered by JS -->
+</div>
+
+<footer>Built by Fleet · Alpha access</footer>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+const SAVE_KEY = 'brain_vault_v1';
+
+let state = load();
+
+function load() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch(_) {}
+  return {
+    currentLevel: 0,
+    completed: [false, false, false, false, false],
+    // Level 1 grid values (0 = empty, 1-4 = value)
+    l1grid: [
+      [1, 0, 0, 4],
+      [0, 4, 0, 2],
+      [2, 0, 0, 3],
+      [0, 0, 2, 0]
+    ],
+    // Level 2 found groups (array of group indices)
+    l2found: [],
+    l2mistakes: 0,
+    l2selected: [],
+    // Level 3 answers
+    l3: { alex_job: '', alex_hobby: '', billie_job: '', billie_hobby: '', casey_job: '', casey_hobby: '' },
+    // Level 4 answers (per sequence)
+    l4answers: ['', '', '', '', '', ''],
+    l4checked: [false, false, false, false, false, false],
+    // Level 5 magic square (0 = empty)
+    l5grid: [
+      [16, 0,  0, 13],
+      [ 5, 0, 10,  0],
+      [ 0, 7,  0, 12],
+      [ 4, 0, 15,  1]
+    ]
+  };
+}
+
+function save() {
+  localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+}
+
+// ============================================================
+// LEVEL 1: COLOUR GRID
+// ============================================================
+// Solution:
+// [1,2,3,4]
+// [3,4,1,2]  -- wait, original prefill [1][3]=2 doesn't fit row [3,4,1,2] → [1][3] should be 2 ✓
+// [2,1,4,3]
+// [4,3,2,1]
+const L1_SOLUTION = [
+  [1,2,3,4],
+  [3,4,1,2],
+  [2,1,4,3],
+  [4,3,2,1]
+];
+
+// prefilled positions: [row][col] = true
+const L1_PREFILLED = [
+  [true,  false, false, true ],
+  [false, true,  false, true ],
+  [true,  false, false, true ],
+  [false, false, true,  false]
+];
+
+const CELL_COLOURS = ['', 'cell-1', 'cell-2', 'cell-3', 'cell-4'];
+const CELL_LABELS  = ['', '1', '2', '3', '4'];
+
+function renderLevel1() {
+  const area = document.getElementById('puzzle-area');
+  area.innerHTML = `
+    <div class="level-card">
+      <div class="level-header">
+        <span class="level-label">Level 1</span>
+        <span class="level-title">Colour Grid</span>
+      </div>
+      <p class="level-desc">A Sudoku-inspired number grid - but every number has a colour.</p>
+      <div class="instructions">
+        Fill the 4x4 grid so each row and each column contains the numbers 1, 2, 3, and 4 exactly once.
+        Coloured cells are pre-filled - click the grey cells to cycle through values.
+      </div>
+      <div class="grid-4x4" id="l1-grid"></div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="checkLevel1()">Check</button>
+        <button class="btn btn-secondary" onclick="resetLevel1()">Reset</button>
+      </div>
+      <div class="feedback" id="l1-feedback"></div>
+    </div>`;
+  renderL1Grid();
+}
+
+function renderL1Grid() {
+  const grid = document.getElementById('l1-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      const val = state.l1grid[r][c];
+      const pre = L1_PREFILLED[r][c];
+      const cell = document.createElement('div');
+      cell.className = 'grid-cell ' + (pre ? 'prefilled' : 'editable') + ' ' + CELL_COLOURS[val];
+      cell.textContent = val > 0 ? CELL_LABELS[val] : '';
+      if (!pre) {
+        cell.addEventListener('click', () => cycleCell(r, c));
+      }
+      grid.appendChild(cell);
+    }
+  }
+}
+
+function cycleCell(r, c) {
+  if (L1_PREFILLED[r][c]) return;
+  state.l1grid[r][c] = (state.l1grid[r][c] % 4) + 1;
+  save();
+  renderL1Grid();
+  clearFeedback('l1-feedback');
+}
+
+function checkLevel1() {
+  let errors = [];
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      if (state.l1grid[r][c] !== L1_SOLUTION[r][c]) errors.push([r, c]);
+    }
+  }
+  if (errors.length === 0) {
+    showFeedback('l1-feedback', 'success', 'Correct! All rows and columns check out.');
+    markComplete(0);
+  } else {
+    showFeedback('l1-feedback', 'error', `Not quite - ${errors.length} cell${errors.length > 1 ? 's' : ''} need fixing.`);
+  }
+}
+
+function resetLevel1() {
+  state.l1grid = [
+    [1, 0, 0, 4],
+    [0, 4, 0, 2],
+    [2, 0, 0, 3],
+    [0, 0, 2, 0]
+  ];
+  save();
+  renderL1Grid();
+  clearFeedback('l1-feedback');
+}
+
+// ============================================================
+// LEVEL 2: WORD CONNECTIONS
+// ============================================================
+const L2_WORDS = [
+  // group 0 (easy) - ___berry
+  { word: 'GOOSE',  group: 0 },
+  { word: 'STRAW',  group: 0 },
+  { word: 'BLUE',   group: 0 },
+  { word: 'RASP',   group: 0 },
+  // group 1 (medium) - capital cities with 4 letters
+  { word: 'OSLO',   group: 1 },
+  { word: 'RIGA',   group: 1 },
+  { word: 'BERN',   group: 1 },
+  { word: 'LIMA',   group: 1 },
+  // group 2 (hard) - anagrams of each other (LEAST/SLATE/STALE/TALES)
+  { word: 'LEAST',  group: 2 },
+  { word: 'SLATE',  group: 2 },
+  { word: 'STALE',  group: 2 },
+  { word: 'TALES',  group: 2 },
+  // group 3 (very hard) - elements with unexpected symbols (Fe/Cu/Au/Pb)
+  { word: 'IRON',   group: 3 },
+  { word: 'COPPER', group: 3 },
+  { word: 'GOLD',   group: 3 },
+  { word: 'LEAD',   group: 3 }
+];
+
+const L2_GROUPS = [
+  { name: '___berry', colour: 'g0', hint: 'Gooseberry, strawberry, blueberry, raspberry' },
+  { name: 'Four-letter capital cities', colour: 'g1', hint: 'Oslo, Riga, Bern, Lima' },
+  { name: 'Anagrams of each other', colour: 'g2', hint: 'LEAST · SLATE · STALE · TALES' },
+  { name: "Elements with surprising symbols (Fe, Cu, Au, Pb)", colour: 'g3', hint: 'Iron, Copper, Gold, Lead' }
+];
+
+// shuffle once per session but preserve across re-renders
+let l2order = null;
+
+function getL2Order() {
+  if (!l2order) {
+    l2order = [...Array(16).keys()];
+    for (let i = l2order.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [l2order[i], l2order[j]] = [l2order[j], l2order[i]];
+    }
+  }
+  return l2order;
+}
+
+function renderLevel2() {
+  const order = getL2Order();
+  const area = document.getElementById('puzzle-area');
+  area.innerHTML = `
+    <div class="level-card">
+      <div class="level-header">
+        <span class="level-label">Level 2</span>
+        <span class="level-title">Word Vault</span>
+      </div>
+      <p class="level-desc">Sixteen words hide four secret groups of four. Find them all.</p>
+      <div class="instructions">
+        Select four words that share a hidden connection, then click Submit. Groups increase in difficulty - green is easiest, purple is hardest.
+        You have four mistakes before the level fails.
+      </div>
+      <div class="found-groups" id="l2-found-groups"></div>
+      <div class="word-grid" id="l2-word-grid"></div>
+      <div class="mistakes-row" id="l2-mistakes-row"></div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="submitL2Group()">Submit group</button>
+        <button class="btn btn-secondary" onclick="clearL2Selection()">Clear</button>
+      </div>
+      <div class="feedback" id="l2-feedback"></div>
+    </div>`;
+  renderL2();
+}
+
+function renderL2() {
+  renderL2FoundGroups();
+  renderL2WordGrid();
+  renderL2Mistakes();
+}
+
+function renderL2FoundGroups() {
+  const el = document.getElementById('l2-found-groups');
+  if (!el) return;
+  el.innerHTML = state.l2found.map(gi => {
+    const g = L2_GROUPS[gi];
+    const words = L2_WORDS.filter(w => w.group === gi).map(w => w.word).join(' · ');
+    return `<div class="found-group-row ${g.colour}">
+      <div class="group-name">${g.name}</div>
+      <div class="group-words">${words}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderL2WordGrid() {
+  const el = document.getElementById('l2-word-grid');
+  if (!el) return;
+  const order = getL2Order();
+  el.innerHTML = order.map(i => {
+    const w = L2_WORDS[i];
+    const foundIdx = state.l2found.indexOf(w.group);
+    let cls = 'word-tile';
+    if (foundIdx >= 0) {
+      cls += ` found-${foundIdx}`;
+    } else if (state.l2selected.includes(i)) {
+      cls += ' selected';
+    }
+    return `<div class="${cls}" data-idx="${i}" onclick="toggleL2Word(${i})">${w.word}</div>`;
+  }).join('');
+}
+
+function renderL2Mistakes() {
+  const el = document.getElementById('l2-mistakes-row');
+  if (!el) return;
+  const dots = Array.from({length: 4}, (_, i) =>
+    `<div class="mistake-dot ${i < state.l2mistakes ? 'used' : ''}"></div>`).join('');
+  el.innerHTML = `<span>Mistakes:</span> ${dots}`;
+}
+
+function toggleL2Word(idx) {
+  const w = L2_WORDS[idx];
+  if (state.l2found.includes(w.group)) return;
+  const pos = state.l2selected.indexOf(idx);
+  if (pos >= 0) {
+    state.l2selected.splice(pos, 1);
+  } else if (state.l2selected.length < 4) {
+    state.l2selected.push(idx);
+  }
+  save();
+  renderL2WordGrid();
+}
+
+function clearL2Selection() {
+  state.l2selected = [];
+  save();
+  renderL2WordGrid();
+}
+
+function submitL2Group() {
+  if (state.l2selected.length !== 4) {
+    showFeedback('l2-feedback', 'info', 'Select exactly four words first.');
+    return;
+  }
+  const groups = state.l2selected.map(i => L2_WORDS[i].group);
+  const allSame = groups.every(g => g === groups[0]);
+  if (allSame) {
+    const gi = groups[0];
+    state.l2found.push(gi);
+    state.l2selected = [];
+    save();
+    renderL2();
+    if (state.l2found.length === 4) {
+      showFeedback('l2-feedback', 'success', 'All four groups found! Excellent.');
+      markComplete(1);
+    } else {
+      showFeedback('l2-feedback', 'success', `Correct - "${L2_GROUPS[gi].name}"!`);
+    }
+  } else {
+    // Check if one away
+    const groupCounts = {};
+    groups.forEach(g => groupCounts[g] = (groupCounts[g] || 0) + 1);
+    const oneAway = Object.values(groupCounts).some(c => c === 3);
+    state.l2mistakes++;
+    state.l2selected = [];
+    save();
+    renderL2();
+    if (state.l2mistakes >= 4) {
+      showFeedback('l2-feedback', 'error', 'Four mistakes - level locked. Reload to try again.');
+      markFailed(1);
+    } else {
+      const hint = oneAway ? ' (one away from a group!)' : '';
+      showFeedback('l2-feedback', 'error', `Not a group${hint}. ${4 - state.l2mistakes} mistake${4-state.l2mistakes !== 1 ? 's' : ''} remaining.`);
+    }
+  }
+}
+
+function markFailed(lvl) {
+  // Reset that level's state only, allow retry
+  if (lvl === 1) {
+    state.l2found = [];
+    state.l2mistakes = 0;
+    state.l2selected = [];
+    save();
+  }
+}
+
+// ============================================================
+// LEVEL 3: LOGIC DEDUCTION
+// ============================================================
+// Solution: Alex=Doctor+Chess, Billie=Teacher+Running, Casey=Engineer+Painting
+const L3_SOLUTION = {
+  alex_job: 'doctor', alex_hobby: 'chess',
+  billie_job: 'teacher', billie_hobby: 'running',
+  casey_job: 'engineer', casey_hobby: 'painting'
+};
+
+function renderLevel3() {
+  const area = document.getElementById('puzzle-area');
+  area.innerHTML = `
+    <div class="level-card">
+      <div class="level-header">
+        <span class="level-label">Level 3</span>
+        <span class="level-title">Logic Lock</span>
+      </div>
+      <p class="level-desc">Three people. Three jobs. Three hobbies. Use the clues to work out who does what.</p>
+      <div class="clue-list">
+        <h4>Clues</h4>
+        <div class="clue-item">1. Alex does not run.</div>
+        <div class="clue-item">2. The doctor plays chess.</div>
+        <div class="clue-item">3. Billie is not a doctor.</div>
+        <div class="clue-item">4. Casey is an engineer.</div>
+        <div class="clue-item">5. The teacher likes running.</div>
+      </div>
+      <table class="logic-grid">
+        <thead>
+          <tr>
+            <th>Person</th><th>Job</th><th>Hobby</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${['alex','billie','casey'].map(p => `
+          <tr>
+            <td>${p.charAt(0).toUpperCase() + p.slice(1)}</td>
+            <td>
+              <select class="logic-select" id="l3-${p}-job" onchange="saveL3()">
+                <option value="">-- select --</option>
+                <option value="doctor" ${state.l3[p+'_job']==='doctor'?'selected':''}>Doctor</option>
+                <option value="teacher" ${state.l3[p+'_job']==='teacher'?'selected':''}>Teacher</option>
+                <option value="engineer" ${state.l3[p+'_job']==='engineer'?'selected':''}>Engineer</option>
+              </select>
+            </td>
+            <td>
+              <select class="logic-select" id="l3-${p}-hobby" onchange="saveL3()">
+                <option value="">-- select --</option>
+                <option value="chess" ${state.l3[p+'_hobby']==='chess'?'selected':''}>Chess</option>
+                <option value="painting" ${state.l3[p+'_hobby']==='painting'?'selected':''}>Painting</option>
+                <option value="running" ${state.l3[p+'_hobby']==='running'?'selected':''}>Running</option>
+              </select>
+            </td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="checkLevel3()">Check</button>
+        <button class="btn btn-secondary" onclick="resetLevel3()">Reset</button>
+      </div>
+      <div class="feedback" id="l3-feedback"></div>
+    </div>`;
+}
+
+function saveL3() {
+  ['alex','billie','casey'].forEach(p => {
+    const jEl = document.getElementById(`l3-${p}-job`);
+    const hEl = document.getElementById(`l3-${p}-hobby`);
+    if (jEl) state.l3[p+'_job'] = jEl.value;
+    if (hEl) state.l3[p+'_hobby'] = hEl.value;
+  });
+  save();
+}
+
+function checkLevel3() {
+  const correct = Object.keys(L3_SOLUTION).every(k => state.l3[k] === L3_SOLUTION[k]);
+  if (correct) {
+    showFeedback('l3-feedback', 'success', 'Perfect deduction. Alex=Doctor+Chess, Billie=Teacher+Running, Casey=Engineer+Painting.');
+    markComplete(2);
+  } else {
+    // Count correct fields
+    const numCorrect = Object.keys(L3_SOLUTION).filter(k => state.l3[k] === L3_SOLUTION[k]).length;
+    showFeedback('l3-feedback', 'error', `${numCorrect} of 6 correct. Keep working through the clues.`);
+  }
+}
+
+function resetLevel3() {
+  state.l3 = { alex_job:'', alex_hobby:'', billie_job:'', billie_hobby:'', casey_job:'', casey_hobby:'' };
+  save();
+  renderLevel3();
+}
+
+// ============================================================
+// LEVEL 4: SEQUENCE STORM
+// ============================================================
+const L4_SEQUENCES = [
+  {
+    text: 'O, T, T, F, F, S, S, E, N, ___',
+    answer: 'T',
+    hint: 'First letters of the English counting numbers (One, Two, Three…)',
+    type: 'letter'
+  },
+  {
+    text: '1, 1, 2, 3, 5, 8, 13, ___',
+    answer: '21',
+    hint: 'Fibonacci sequence — each term is the sum of the previous two.',
+    type: 'number'
+  },
+  {
+    text: 'J, F, M, A, M, J, J, A, S, O, N, ___',
+    answer: 'D',
+    hint: 'First letters of the months of the year (January, February…)',
+    type: 'letter'
+  },
+  {
+    text: '2, 3, 5, 7, 11, 13, ___',
+    answer: '17',
+    hint: 'Prime numbers in order.',
+    type: 'number'
+  },
+  {
+    text: '1, 8, 27, 64, ___',
+    answer: '125',
+    hint: 'Cube numbers: 1³, 2³, 3³, 4³, 5³',
+    type: 'number'
+  },
+  {
+    text: 'M, V, E, M, J, S, U, ___',
+    answer: 'N',
+    hint: 'First letters of the planets in order from the Sun (Mercury, Venus, Earth…)',
+    type: 'letter'
+  }
+];
+
+function renderLevel4() {
+  const area = document.getElementById('puzzle-area');
+  area.innerHTML = `
+    <div class="level-card">
+      <div class="level-header">
+        <span class="level-label">Level 4</span>
+        <span class="level-title">Sequence Storm</span>
+      </div>
+      <p class="level-desc">Six sequences. You need four correct to pass.</p>
+      <div class="instructions">
+        Find the next term in each sequence and type it in. Letter answers are case-insensitive.
+        All six sequences are solvable without a calculator.
+      </div>
+      <div class="sequence-list" id="l4-seq-list"></div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="checkLevel4()">Check all</button>
+        <button class="btn btn-secondary" onclick="revealL4Hints()">Show hints</button>
+      </div>
+      <div class="feedback" id="l4-feedback"></div>
+    </div>`;
+  renderL4List();
+}
+
+function renderL4List(showHints) {
+  const el = document.getElementById('l4-seq-list');
+  if (!el) return;
+  el.innerHTML = L4_SEQUENCES.map((s, i) => {
+    const checked = state.l4checked[i];
+    const ans = state.l4answers[i];
+    const isCorrect = ans.trim().toUpperCase() === s.answer.toUpperCase();
+    let cls = 'sequence-item';
+    if (checked) cls += isCorrect ? ' correct' : ' wrong';
+    const feedbackHtml = checked
+      ? `<div class="seq-feedback ${isCorrect?'ok':'bad'}">${isCorrect ? '✓ Correct' : `✗ Answer: ${s.answer}`}</div>`
+      : '';
+    const hintHtml = (showHints && !checked) ? `<div class="seq-reveal">${s.hint}</div>` : '';
+    return `<div class="${cls}">
+      <div class="seq-text">${s.text}</div>
+      <div class="seq-input-row">
+        <input class="seq-input" type="text" placeholder="?" maxlength="5"
+          value="${ans}" oninput="saveL4(${i}, this.value)"
+          ${checked?'readonly':''}/>
+        ${feedbackHtml}
+      </div>
+      ${hintHtml}
+    </div>`;
+  }).join('');
+}
+
+function saveL4(idx, val) {
+  state.l4answers[idx] = val;
+  save();
+}
+
+function checkLevel4() {
+  // Mark all as checked
+  for (let i = 0; i < 6; i++) state.l4checked[i] = true;
+  save();
+
+  const numCorrect = L4_SEQUENCES.filter((s, i) =>
+    state.l4answers[i].trim().toUpperCase() === s.answer.toUpperCase()
+  ).length;
+
+  renderL4List();
+  if (numCorrect >= 4) {
+    showFeedback('l4-feedback', 'success', `${numCorrect}/6 correct - that's enough to pass!`);
+    markComplete(3);
+  } else {
+    showFeedback('l4-feedback', 'error', `${numCorrect}/6 correct - need at least 4 to pass. Reset and try again.`);
+    setTimeout(() => {
+      state.l4checked = [false,false,false,false,false,false];
+      save();
+      renderL4List();
+      clearFeedback('l4-feedback');
+    }, 4000);
+  }
+}
+
+function revealL4Hints() {
+  renderL4List(true);
+}
+
+// ============================================================
+// LEVEL 5: MAGIC SQUARE
+// ============================================================
+// Full solution:
+// [16, 2,  3, 13]
+// [ 5,11, 10,  8]
+// [ 9, 7,  6, 12]
+// [ 4,14, 15,  1]
+// All rows, columns, diagonals sum to 34.
+
+const L5_SOLUTION = [
+  [16, 2,  3, 13],
+  [ 5,11, 10,  8],
+  [ 9, 7,  6, 12],
+  [ 4,14, 15,  1]
+];
+
+const L5_PREFILLED = [
+  [true,  false, false, true ],
+  [true,  false, true,  false],
+  [false, true,  false, true ],
+  [true,  false, true,  true ]
+];
+
+function renderLevel5() {
+  const area = document.getElementById('puzzle-area');
+  area.innerHTML = `
+    <div class="level-card">
+      <div class="level-header">
+        <span class="level-label">Level 5</span>
+        <span class="level-title">Magic Matrix</span>
+      </div>
+      <p class="level-desc">The hardest level. Fill in the missing numbers to complete a 4x4 magic square.</p>
+      <div class="instructions">
+        In a magic square, every row, every column, and both main diagonals add to the same number.
+        Blue cells are fixed. Fill in the 7 white cells using the numbers 1-16 (each appears exactly once).
+        The target sum for every line is <strong>34</strong>.
+      </div>
+      <p class="magic-hint">Target: every row, column, and diagonal sums to 34</p>
+      <div class="magic-grid" id="l5-grid"></div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="checkLevel5()">Check</button>
+        <button class="btn btn-secondary" onclick="resetLevel5()">Reset</button>
+      </div>
+      <div class="feedback" id="l5-feedback"></div>
+    </div>`;
+  renderL5Grid();
+}
+
+function renderL5Grid() {
+  const el = document.getElementById('l5-grid');
+  if (!el) return;
+  el.innerHTML = '';
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      const pre = L5_PREFILLED[r][c];
+      const val = state.l5grid[r][c];
+      const cell = document.createElement('div');
+      if (pre) {
+        cell.className = 'magic-cell prefilled';
+        cell.textContent = val;
+      } else {
+        cell.className = 'magic-cell editable';
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.min = 1;
+        inp.max = 16;
+        inp.value = val || '';
+        inp.placeholder = '?';
+        inp.addEventListener('input', () => {
+          state.l5grid[r][c] = parseInt(inp.value) || 0;
+          save();
+        });
+        cell.appendChild(inp);
+      }
+      el.appendChild(cell);
+    }
+  }
+}
+
+function checkLevel5() {
+  // Check all cells filled
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      if (!state.l5grid[r][c]) {
+        showFeedback('l5-feedback', 'info', 'Fill in all 7 cells before checking.');
+        return;
+      }
+    }
+  }
+
+  // Check solution matches
+  let wrong = [];
+  for (let r = 0; r < 4; r++) {
+    for (let c = 0; c < 4; c++) {
+      if (state.l5grid[r][c] !== L5_SOLUTION[r][c]) wrong.push([r,c]);
+    }
+  }
+
+  if (wrong.length === 0) {
+    showFeedback('l5-feedback', 'success', 'The matrix is complete and every line sums to 34. Excellent.');
+    markComplete(4);
+  } else {
+    // Give partial feedback: which sums are wrong
+    const issues = [];
+    for (let r = 0; r < 4; r++) {
+      const s = state.l5grid[r].reduce((a,b) => a+b, 0);
+      if (s !== 34) issues.push(`Row ${r+1} = ${s}`);
+    }
+    for (let c = 0; c < 4; c++) {
+      const s = [0,1,2,3].reduce((a,r) => a + state.l5grid[r][c], 0);
+      if (s !== 34) issues.push(`Col ${c+1} = ${s}`);
+    }
+    const d1 = [0,1,2,3].reduce((a,i) => a + state.l5grid[i][i], 0);
+    if (d1 !== 34) issues.push(`Diagonal = ${d1}`);
+    const d2 = [0,1,2,3].reduce((a,i) => a + state.l5grid[i][3-i], 0);
+    if (d2 !== 34) issues.push(`Anti-diagonal = ${d2}`);
+
+    const msg = issues.length
+      ? `Not quite. Problem lines: ${issues.slice(0,3).join(', ')}${issues.length > 3 ? '…' : ''}.`
+      : `${wrong.length} cell${wrong.length>1?'s':''} incorrect.`;
+    showFeedback('l5-feedback', 'error', msg);
+  }
+}
+
+function resetLevel5() {
+  state.l5grid = [
+    [16, 0,  0, 13],
+    [ 5, 0, 10,  0],
+    [ 0, 7,  0, 12],
+    [ 4, 0, 15,  1]
+  ];
+  save();
+  renderL5Grid();
+  clearFeedback('l5-feedback');
+}
+
+// ============================================================
+// SHARED HELPERS
+// ============================================================
+function showFeedback(id, type, msg) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.className = `feedback ${type}`;
+  el.textContent = msg;
+}
+
+function clearFeedback(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.className = 'feedback';
+  el.textContent = '';
+}
+
+function markComplete(lvlIdx) {
+  state.completed[lvlIdx] = true;
+  save();
+  renderNav();
+  updateScore();
+
+  // Auto-advance after short delay
+  setTimeout(() => {
+    if (lvlIdx < 4) {
+      state.currentLevel = lvlIdx + 1;
+      save();
+      renderNav();
+      renderCurrentLevel();
+    } else {
+      renderCompletion();
+    }
+  }, 1800);
+}
+
+function updateScore() {
+  const n = state.completed.filter(Boolean).length;
+  const el = document.getElementById('score-display');
+  if (el) el.textContent = `${n} / 5`;
+}
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+const LEVEL_NAMES = [
+  'Colour Grid',
+  'Word Vault',
+  'Logic Lock',
+  'Sequence Storm',
+  'Magic Matrix'
+];
+
+function renderNav() {
+  const nav = document.getElementById('level-nav');
+  nav.innerHTML = LEVEL_NAMES.map((name, i) => {
+    const unlocked = i === 0 || state.completed[i-1];
+    const done = state.completed[i];
+    const active = state.currentLevel === i;
+    let cls = 'level-btn';
+    if (done) cls += ' done';
+    else if (active) cls += ' active';
+    else if (unlocked) cls += ' unlocked';
+    else cls += ' locked';
+    const lock = !unlocked ? ' 🔒' : '';
+    const tick = done ? ' ✓' : '';
+    return `<button class="${cls}" onclick="selectLevel(${i})">${i+1}. ${name}${lock}${tick}</button>`;
+  }).join('');
+}
+
+function selectLevel(i) {
+  const unlocked = i === 0 || state.completed[i-1];
+  if (!unlocked) return;
+  state.currentLevel = i;
+  save();
+  renderNav();
+  renderCurrentLevel();
+}
+
+function renderCurrentLevel() {
+  const lvl = state.currentLevel;
+  if (lvl === 0) renderLevel1();
+  else if (lvl === 1) renderLevel2();
+  else if (lvl === 2) renderLevel3();
+  else if (lvl === 3) renderLevel4();
+  else if (lvl === 4) renderLevel5();
+}
+
+function renderCompletion() {
+  const area = document.getElementById('puzzle-area');
+  const n = state.completed.filter(Boolean).length;
+  area.innerHTML = `
+    <div class="level-card completion">
+      <div class="star-row">⭐⭐⭐⭐⭐</div>
+      <h2>Brain Vault cleared.</h2>
+      <p>All five levels solved. You navigated a number grid, decoded word groups, cracked a logic puzzle,
+      spotted six sequence patterns, and completed a 4x4 magic square.<br><br>
+      Not many make it all the way through.</p>
+      <button class="btn btn-secondary" onclick="resetAll()">Start over</button>
+    </div>`;
+}
+
+function resetAll() {
+  localStorage.removeItem(SAVE_KEY);
+  l2order = null;
+  state = load();
+  renderNav();
+  updateScore();
+  renderCurrentLevel();
+}
+
+// ============================================================
+// INIT
+// ============================================================
+renderNav();
+updateScore();
+renderCurrentLevel();
+</script>
+</body>
+</html>
